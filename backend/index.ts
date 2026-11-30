@@ -285,6 +285,53 @@ const app = new Elysia()
   }
 )
 
+
+.get(
+  "/posts/:id",
+  async ({ params, status }) => {
+    const postId = Number(params.id);
+
+    if (
+      Number.isNaN(postId) ||
+      !Number.isInteger(postId) ||
+      postId <= 0
+    ) {
+      return status(400, {
+        message: "Invalid post ID.",
+      });
+    }
+
+    const [post] = await db
+      .select()
+      .from(posts)
+      .where(eq(posts.id, postId));
+
+    if (!post) {
+      return status(404, {
+        message: "Post not found.",
+      });
+    }
+
+    return post;
+  },
+  {
+    response: {
+      200: postSchema,
+      400: t.Object({
+        message: t.String(),
+      }),
+      404: t.Object({
+        message: t.String(),
+      }),
+    },
+    detail: {
+      summary: "Get post by ID",
+      description: "Fetch a single post using its ID.",
+      tags: ["Posts"],
+    },
+  }
+)
+
   .listen(3001);
 
 
