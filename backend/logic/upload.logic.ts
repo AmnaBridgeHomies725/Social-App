@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { and, eq } from "drizzle-orm";
 import db from "../database/connection";
-import { uploads } from "../schemas/schema";
+import { posts, profiles, uploads } from "../schemas/schema";
 import {
 	detectImageType,
 	getUploadDir,
@@ -108,6 +108,17 @@ export async function removeOwnedUpload(imageUrl: string, userId: string) {
 		.where(and(eq(uploads.filePath, imageUrl), eq(uploads.userId, userId)))
 		.limit(1);
 	if (!upload) return false;
+	const [postReference] = await db
+		.select({ id: posts.id })
+		.from(posts)
+		.where(eq(posts.imageUrl, imageUrl))
+		.limit(1);
+	const [profileReference] = await db
+		.select({ userId: profiles.userId })
+		.from(profiles)
+		.where(eq(profiles.imageUrl, imageUrl))
+		.limit(1);
+	if (postReference || profileReference) return false;
 
 	await unlink(path.join(getUploadDir(), path.basename(imageUrl))).catch(
 		(error: NodeJS.ErrnoException) => {

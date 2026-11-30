@@ -52,6 +52,20 @@ export async function getComments(postIdValue: string) {
 	}));
 }
 
+export async function getCommentById(commentIdValue: string) {
+	const commentId = parseId(commentIdValue);
+	const [row] = await db
+		.select({ postId: comments.postId })
+		.from(comments)
+		.where(eq(comments.id, commentId))
+		.limit(1);
+	if (!row) throw new ApiError(404, "Comment not found.");
+	const postComments = await getComments(String(row.postId));
+	return (
+		postComments.find((comment) => comment.id === String(commentId)) ?? null
+	);
+}
+
 export async function createComment(
 	headers: Headers,
 	postIdValue: string,
@@ -123,4 +137,54 @@ export async function createComment(
 		comment: newComment.comment,
 		created_at: newComment.createdAt.toISOString(),
 	};
+}
+
+export async function updateComment(
+	headers: Headers,
+	commentIdValue: string,
+	input: { comment?: string },
+) {
+	const session = await requireSession(headers);
+	const commentId = parseId(commentIdValue);
+	if (input.comment === undefined) {
+		throw new ApiError(400, "Provide comment text to update.");
+	}
+	const text = input.comment.trim();
+	if (!text) throw new ApiError(400, "Comment cannot be empty.");
+	if (text.length > 300) {
+		throw new ApiError(400, "Comment cannot exceed 300 characters.");
+	}
+
+	const [existingComment] = await db
+		.select({ userId: comments.userId })
+		.from(comments)
+		.where(eq(comments.id, commentId))
+		.limit(1);
+	if (!existingComment) throw new ApiError(404, "Comment not found.");
+	if (existingComment.userId !== session.user.id) {
+		throw new ApiError(403, "You can only change your own comments.");
+	}
+
+	await db
+		.update(comments)
+		.set({ comment: text })
+		.where(eq(comments.id, commentId));
+	return getCommentById(String(commentId));
+}
+
+export async function deleteComment(headers: Headers, commentIdValue: string) {
+	const session = await requireSession(headers);
+	const commentId = parseId(commentIdValue);
+	const [existingComment] = await db
+		.select({ userId: comments.userId })
+		.from(comments)
+		.where(eq(comments.id, commentId))
+		.limit(1);
+	if (!existingComment) throw new ApiError(404, "Comment not found.");
+	if (existingComment.userId !== session.user.id) {
+		throw new ApiError(403, "You can only delete your own comments.");
+	}
+
+	await db.delete(comments).where(eq(comments.id, commentId));
+	return { commentId: String(commentId), success: true as const };
 }

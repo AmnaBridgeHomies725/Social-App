@@ -16,11 +16,13 @@ import {
 	posts,
 	profiles,
 	savedPosts,
+	uploads,
 	user,
 } from "../schemas/schema";
 import { UPLOAD_PATH_REGEX } from "../utils/uploads";
 import { ApiError } from "./api-error";
 import { auth, requireSession } from "./auth";
+import { removeOwnedUpload } from "./upload.logic";
 
 type PostRow = {
 	id: number;
@@ -302,6 +304,7 @@ export async function createPost(
 	) {
 		throw new ApiError(400, "Please enter a valid image URL.");
 	}
+	await validatePostImage(session.user.id, imageUrl);
 
 	const [profile] = await db
 		.select({ username: profiles.username, imageUrl: profiles.imageUrl })
@@ -327,4 +330,107 @@ export async function createPost(
 		isSaved: false,
 		comments: [],
 	};
+}
+
+async function validatePostImage(userId: string, imageUrl: string | null) {
+	if (!imageUrl || !UPLOAD_PATH_REGEX.test(imageUrl)) return;
+	const [upload] = await db
+		.select({ id: uploads.id })
+		.from(uploads)
+		.where(and(eq(uploads.filePath, imageUrl), eq(uploads.userId, userId)))
+		.limit(1);
+	if (!upload) throw new ApiError(400, "You cannot use that uploaded image.");
+}
+
+async function getPostForOwner(headers: Headers, postIdValue: string) {
+	const session = await requireSession(headers);
+	const postId = parsePostId(postIdValue);
+	const [post] = await db
+		.select({ id: posts.id, userId: posts.userId, imageUrl: posts.imageUrl })
+		.from(posts)
+		.where(eq(posts.id, postId))
+		.limit(1);
+	if (!post) throw new ApiError(404, "Post not found.");
+	if (post.userId !== session.user.id) {
+		throw new ApiError(403, "You can only change your own posts.");
+	}
+	return { session, post, postId };
+}
+
+async function savePostChanges(
+	headers: Headers,
+	postIdValue: string,
+	input: { text?: string; imageUrl?: string | null },
+	partial: boolean,
+) {
+	const { session, post, postId } = await getPostForOwner(headers, postIdValue);
+	if (partial && input.text === undefined && input.imageUrl === undefined) {
+		throw new ApiError(400, "Provide text or imageUrl to update.");
+	}
+
+	const text =
+		partial && input.text === undefined ? undefined : input.text?.trim();
+	const nextText = text ?? (partial ? undefined : "");
+	if (nextText !== undefined && !nextText) {
+		throw new ApiError(400, "Post text cannot be empty.");
+	}
+	if (nextText && nextText.length > 500) {
+		throw new ApiError(400, "Post cannot exceed 500 characters.");
+	}
+
+	const imageWasProvided = !partial || input.imageUrl !== undefined;
+	const nextImageUrl = imageWasProvided
+		? input.imageUrl?.trim() || null
+		: post.imageUrl;
+	if (
+		nextImageUrl &&
+		!/^https?:\/\/\S+$/i.test(nextImageUrl) &&
+		!UPLOAD_PATH_REGEX.test(nextImageUrl)
+	) {
+		throw new ApiError(400, "Please enter a valid image URL.");
+	}
+	if (nextImageUrl && nextImageUrl !== post.imageUrl) {
+		await validatePostImage(session.user.id, nextImageUrl);
+	}
+
+	await db
+		.update(posts)
+		.set({
+			...(nextText !== undefined ? { text: nextText } : {}),
+			...(imageWasProvided ? { imageUrl: nextImageUrl } : {}),
+		})
+		.where(eq(posts.id, postId));
+
+	if (post.imageUrl && post.imageUrl !== nextImageUrl) {
+		await removeOwnedUpload(post.imageUrl, session.user.id).catch(() => false);
+	}
+
+	const updatedPost = await getPostById(String(postId), headers);
+	if (!updatedPost) throw new ApiError(404, "Post not found.");
+	return updatedPost;
+}
+
+export function replacePost(
+	headers: Headers,
+	postIdValue: string,
+	input: { text: string; imageUrl?: string | null },
+) {
+	return savePostChanges(headers, postIdValue, input, false);
+}
+
+export function patchPost(
+	headers: Headers,
+	postIdValue: string,
+	input: { text?: string; imageUrl?: string | null },
+) {
+	return savePostChanges(headers, postIdValue, input, true);
+}
+
+export async function deletePost(headers: Headers, postIdValue: string) {
+	const { session, post, postId } = await getPostForOwner(headers, postIdValue);
+	await db.delete(posts).where(eq(posts.id, postId));
+	if (post.imageUrl && UPLOAD_PATH_REGEX.test(post.imageUrl)) {
+		await removeOwnedUpload(post.imageUrl, session.user.id).catch(() => false);
+	}
+	return { postId: String(postId), success: true as const };
 }

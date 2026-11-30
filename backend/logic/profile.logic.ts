@@ -40,7 +40,7 @@ export async function getProfileByUsername(username: string) {
 
 export async function saveMyProfile(
 	headers: Headers,
-	input: { username: string; bio?: string; imageUrl?: string },
+	input: { username: string; bio?: string; imageUrl?: string | null },
 ) {
 	const session = await requireSession(headers);
 	const username = input.username.trim().toLowerCase();
@@ -122,5 +122,48 @@ export async function saveMyProfile(
 		username: savedProfile.username,
 		bio: savedProfile.bio,
 		imageUrl: savedProfile.imageUrl ?? "",
+	};
+}
+
+export async function patchMyProfile(
+	headers: Headers,
+	input: { username?: string; bio?: string; imageUrl?: string | null },
+) {
+	if (
+		input.username === undefined &&
+		input.bio === undefined &&
+		input.imageUrl === undefined
+	) {
+		throw new ApiError(400, "Provide username, bio, or imageUrl to update.");
+	}
+
+	const currentProfile = await getMyProfile(headers);
+	return saveMyProfile(headers, {
+		username: input.username ?? currentProfile.username,
+		bio: input.bio ?? currentProfile.bio,
+		imageUrl:
+			input.imageUrl === undefined
+				? currentProfile.imageUrl
+				: (input.imageUrl ?? ""),
+	});
+}
+
+export async function deleteMyProfile(headers: Headers) {
+	const session = await requireSession(headers);
+	const [profile] = await db
+		.select({ imageUrl: profiles.imageUrl })
+		.from(profiles)
+		.where(eq(profiles.userId, session.user.id))
+		.limit(1);
+	await db.delete(profiles).where(eq(profiles.userId, session.user.id));
+	if (profile?.imageUrl) {
+		await removeOwnedUpload(profile.imageUrl, session.user.id).catch(
+			() => false,
+		);
+	}
+	return {
+		username: session.user.name.toLowerCase().replace(/\s+/g, "_"),
+		bio: "",
+		imageUrl: "",
 	};
 }
