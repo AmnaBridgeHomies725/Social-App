@@ -22,14 +22,6 @@ const profileEndpoints = new Elysia({ prefix: "/profiles" })
 		}),
 		detail: { tags: ["Profile"], summary: "Create or upsert my profile" },
 	})
-	.put("/me", ({ request, body }) => saveMyProfile(request.headers, body), {
-		body: t.Object({
-			username: t.String({ minLength: 1 }),
-			bio: t.Optional(t.String()),
-			imageUrl: t.Optional(t.Nullable(t.String())),
-		}),
-		detail: { tags: ["Profile"], summary: "Replace my profile" },
-	})
 	.patch("/me", ({ request, body }) => patchMyProfile(request.headers, body), {
 		body: t.Object({
 			username: t.Optional(t.String({ minLength: 1 })),

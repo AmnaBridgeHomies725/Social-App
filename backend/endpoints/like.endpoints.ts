@@ -17,11 +17,6 @@ const likeEndpoints = new Elysia({ prefix: "/posts" })
 		({ params, request }) => toggleLike(request.headers, params.id),
 		{ detail: { tags: ["Likes"], summary: "Toggle the current user's like" } },
 	)
-	.put(
-		"/:id/like",
-		({ params, request }) => setLike(request.headers, params.id, true),
-		{ detail: { tags: ["Likes"], summary: "Like a post" } },
-	)
 	.patch(
 		"/:id/like",
 		({ params, request, body }) =>

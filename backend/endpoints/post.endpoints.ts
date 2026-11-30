@@ -7,7 +7,6 @@ import {
 	getSavedCount,
 	getSavedPosts,
 	patchPost,
-	replacePost,
 } from "../logic/post.logic";
 
 const postEndpoints = new Elysia({ prefix: "/posts" })
@@ -38,18 +37,6 @@ const postEndpoints = new Elysia({ prefix: "/posts" })
 		}),
 		detail: { tags: ["Posts"], summary: "Create a post" },
 	})
-	.put(
-		"/:id",
-		({ params, request, body }) =>
-			replacePost(request.headers, params.id, body),
-		{
-			body: t.Object({
-				text: t.String(),
-				imageUrl: t.Optional(t.Nullable(t.String())),
-			}),
-			detail: { tags: ["Posts"], summary: "Replace a post" },
-		},
-	)
 	.patch(
 		"/:id",
 		({ params, request, body }) => patchPost(request.headers, params.id, body),

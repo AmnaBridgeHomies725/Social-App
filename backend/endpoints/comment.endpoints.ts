@@ -26,15 +26,6 @@ const commentEndpoints = new Elysia({ prefix: "/comments" })
 	.get("/:id", ({ params }) => getCommentById(params.id), {
 		detail: { tags: ["Comments"], summary: "Get one comment" },
 	})
-	.put(
-		"/:id",
-		({ params, request, body }) =>
-			updateComment(request.headers, params.id, body),
-		{
-			body: t.Object({ comment: t.String() }),
-			detail: { tags: ["Comments"], summary: "Replace a comment" },
-		},
-	)
 	.patch(
 		"/:id",
 		({ params, request, body }) =>
