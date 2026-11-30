@@ -1,12 +1,12 @@
 import {
-	queryOptions,
-	useMutation,
-	useQueryClient,
+  queryOptions,
+  useMutation,
+  useQueryClient,
 } from "@tanstack/react-query";
+import { apiFetch } from "../lib/api";
 import {
-	getMyProfileServerFn,
-	saveMyProfileServerFn,
-	uploadProfileImageServerFn,
+  saveMyProfileServerFn,
+  uploadProfileImageServerFn,
 } from "../server/profile.function";
 
 export const profileQueryKey = ["profile", "me"] as const;
@@ -14,7 +14,10 @@ export const profileQueryKey = ["profile", "me"] as const;
 export const myProfileQueryOptions = () =>
 	queryOptions({
 		queryKey: profileQueryKey,
-		queryFn: () => getMyProfileServerFn(),
+		 queryFn: () =>
+      apiFetch<{ username: string; bio: string; imageUrl: string }>(
+        "/profiles/me",
+      ),
 	});
 
 export function useSaveProfileMutation() {
