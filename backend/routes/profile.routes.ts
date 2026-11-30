@@ -1,12 +1,10 @@
-
 import { Elysia, t } from "elysia";
 import { eq } from "drizzle-orm";
 import db from "../../src/server/database/postgres-db";
-import { profiles } from "../../src/server/database/schema";
+import { profiles, user } from "../../src/server/database/schema";
 import { auth } from "../../src/server/auth";
 
 const profileRoutes = new Elysia({ prefix: "/profiles" })
-
   .get(
     "/me",
     async ({ request, status }) => {
@@ -19,24 +17,34 @@ const profileRoutes = new Elysia({ prefix: "/profiles" })
       }
 
       const [profile] = await db
-        .select()
-        .from(profiles)
-        .where(eq(profiles.userId, session.user.id));
+        .select({
+          name: user.name,
+          username: profiles.username,
+          bio: profiles.bio,
+          imageUrl: profiles.imageUrl,
+        })
+        .from(user)
+        .leftJoin(profiles, eq(user.id, profiles.userId))
+        .where(eq(user.id, session.user.id));
 
       if (!profile) {
-        return status(404, { message: "Profile not found." });
+        return status(404, { message: "User not found." });
       }
 
-      return profile;
+      return {
+        username:
+          profile.username ?? profile.name.toLowerCase().replace(/\s+/g, "_"),
+        bio: profile.bio ?? "",
+        imageUrl: profile.imageUrl ?? "",
+      };
     },
     {
       detail: {
         summary: "Get my profile",
         tags: ["Profiles"],
       },
-    }
+    },
   )
-
   .get(
     "/:username",
     async ({ params, status }) => {
@@ -56,9 +64,8 @@ const profileRoutes = new Elysia({ prefix: "/profiles" })
         summary: "Get profile by username",
         tags: ["Profiles"],
       },
-    }
+    },
   )
-
   .put(
     "/me",
     async ({ body, request, status }) => {
@@ -100,7 +107,7 @@ const profileRoutes = new Elysia({ prefix: "/profiles" })
         summary: "Create or update my profile",
         tags: ["Profiles"],
       },
-    }
+    },
   );
 
 export default profileRoutes;
