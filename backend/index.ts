@@ -184,6 +184,106 @@ const app = new Elysia()
   }
 )
 
+.patch(
+  "/posts/:id",
+  async ({ params, body, request, status }) => {
+    const session = await auth.api.getSession({
+      headers: request.headers,
+    });
+
+    if (!session) {
+      return status(401, {
+        message: "Please login first.",
+      });
+    }
+
+    const postId = Number(params.id);
+
+    if (
+      Number.isNaN(postId) ||
+      !Number.isInteger(postId) ||
+      postId <= 0
+    ) {
+      return status(400, {
+        message: "Invalid post ID.",
+      });
+    }
+
+    if (body.text === undefined && body.imageUrl === undefined) {
+      return status(400, {
+        message: "Please provide text or imageUrl to update.",
+      });
+    }
+
+    const [existingPost] = await db
+      .select()
+      .from(posts)
+      .where(eq(posts.id, postId));
+
+    if (!existingPost) {
+      return status(404, {
+        message: "Post not found.",
+      });
+    }
+
+    if (existingPost.userId !== session.user.id) {
+      return status(403, {
+        message: "You are not allowed to update this post.",
+      });
+    }
+
+    const updateValues: {
+      text?: string;
+      imageUrl?: string | null;
+    } = {};
+
+    if (body.text !== undefined) {
+      updateValues.text = body.text;
+    }
+
+    if (body.imageUrl !== undefined) {
+      updateValues.imageUrl = body.imageUrl;
+    }
+
+    const [updatedPost] = await db
+      .update(posts)
+      .set(updateValues)
+      .where(eq(posts.id, postId))
+      .returning();
+
+    return status(200, updatedPost);
+  },
+  {
+    body: t.Object({
+      text: t.Optional(
+        t.String({
+          minLength: 1,
+        })
+      ),
+      imageUrl: t.Optional(t.Nullable(t.String())),
+    }),
+    response: {
+      200: postSchema,
+      400: t.Object({
+        message: t.String(),
+      }),
+      401: t.Object({
+        message: t.String(),
+      }),
+      403: t.Object({
+        message: t.String(),
+      }),
+      404: t.Object({
+        message: t.String(),
+      }),
+    },
+    detail: {
+      summary: "Update a post",
+      description: "Update an existing post owned by the authenticated user.",
+      tags: ["Posts"],
+    },
+  }
+)
 
   .listen(3001);
 
