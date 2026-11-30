@@ -1,43 +1,72 @@
 import { Elysia, t } from "elysia";
-import { eq } from "drizzle-orm";
+import { eq,sql  } from "drizzle-orm";
 import db from "../../src/server/database/postgres-db";
 import { profiles, user } from "../../src/server/database/schema";
 import { auth } from "../../src/server/auth";
+import { isValidUsername } from "../../src/lib/validation";
 
 const profileRoutes = new Elysia({ prefix: "/profiles" })
   .get(
     "/me",
-    async ({ request, status }) => {
-      const session = await auth.api.getSession({
-        headers: request.headers,
-      });
+async ({ body, request, status }) => {
+  const session = await auth.api.getSession({
+    headers: request.headers,
+  });
 
-      if (!session) {
-        return status(401, { message: "Please login first." });
-      }
+  if (!session) {
+    return status(401, { message: "Please login first." });
+  }
 
-      const [profile] = await db
-        .select({
-          name: user.name,
-          username: profiles.username,
-          bio: profiles.bio,
-          imageUrl: profiles.imageUrl,
-        })
-        .from(user)
-        .leftJoin(profiles, eq(user.id, profiles.userId))
-        .where(eq(user.id, session.user.id));
+  const username = body.username.trim();
+  const bio = body.bio?.trim() ?? "";
+  const imageUrl = body.imageUrl ?? null;
 
-      if (!profile) {
-        return status(404, { message: "User not found." });
-      }
+  if (!isValidUsername(username)) {
+    return status(400, {
+      message:
+        "Username must be 3–20 characters and use only letters, numbers, underscores, or periods.",
+    });
+  }
 
-      return {
-        username:
-          profile.username ?? profile.name.toLowerCase().replace(/\s+/g, "_"),
-        bio: profile.bio ?? "",
-        imageUrl: profile.imageUrl ?? "",
-      };
-    },
+  if (bio.length > 160) {
+    return status(400, { message: "Bio must be 160 characters or fewer." });
+  }
+
+  const [existingUsername] = await db
+    .select({ userId: profiles.userId })
+    .from(profiles)
+    .where(sql`lower(${profiles.username}) = ${username.toLowerCase()}`)
+    .limit(1);
+
+  if (existingUsername && existingUsername.userId !== session.user.id) {
+    return status(409, { message: "This username is already taken." });
+  }
+
+  const [savedProfile] = await db
+    .insert(profiles)
+    .values({
+      userId: session.user.id,
+      username,
+      bio,
+      imageUrl,
+    })
+    .onConflictDoUpdate({
+      target: profiles.userId,
+      set: { username, bio, imageUrl },
+    })
+    .returning();
+
+  await db
+    .update(user)
+    .set({ name: username })
+    .where(eq(user.id, session.user.id));
+
+  return {
+    username: savedProfile.username,
+    bio: savedProfile.bio,
+    imageUrl: savedProfile.imageUrl ?? "",
+  };
+},
     {
       detail: {
         summary: "Get my profile",
