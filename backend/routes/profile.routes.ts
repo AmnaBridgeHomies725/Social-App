@@ -4,6 +4,7 @@ import db from "../../src/server/database/postgres-db";
 import { profiles, user } from "../../src/server/database/schema";
 import { auth } from "../../src/server/auth";
 import { isValidUsername } from "../../src/lib/validation";
+import { UPLOAD_PATH_REGEX } from "../../src/server/uploads";
 
 const profileRoutes = new Elysia({ prefix: "/profiles" })
   .get(
@@ -20,6 +21,9 @@ async ({ body, request, status }) => {
   const username = body.username.trim();
   const bio = body.bio?.trim() ?? "";
   const imageUrl = body.imageUrl ?? null;
+  if (imageUrl && !UPLOAD_PATH_REGEX.test(imageUrl)) {
+  return status(400, { message: "Profile image path is invalid." });
+}
 
   if (!isValidUsername(username)) {
     return status(400, {
