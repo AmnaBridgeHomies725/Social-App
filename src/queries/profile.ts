@@ -1,30 +1,32 @@
 import {
-  queryOptions,
-  useMutation,
-  useQueryClient,
+	queryOptions,
+	useMutation,
+	useQueryClient,
 } from "@tanstack/react-query";
 import { apiFetch } from "../lib/api";
-import {
-  saveMyProfileServerFn,
-  uploadProfileImageServerFn,
-} from "../server/profile.function";
+
+export type MyProfile = {
+	username: string;
+	bio: string;
+	imageUrl: string;
+};
 
 export const profileQueryKey = ["profile", "me"] as const;
 
 export const myProfileQueryOptions = () =>
 	queryOptions({
 		queryKey: profileQueryKey,
-		 queryFn: () =>
-      apiFetch<{ username: string; bio: string; imageUrl: string }>(
-        "/profiles/me",
-      ),
+		queryFn: () => apiFetch<MyProfile>("/profiles/me"),
 	});
 
 export function useSaveProfileMutation() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (data: { username: string; bio: string; imageUrl: string }) =>
-			saveMyProfileServerFn({ data }),
+		mutationFn: (data: MyProfile) =>
+			apiFetch<MyProfile>("/profiles/me", {
+				method: "PUT",
+				body: JSON.stringify(data),
+			}),
 		onSuccess: async (profile) => {
 			queryClient.setQueryData(profileQueryKey, profile);
 			await queryClient.invalidateQueries({ queryKey: ["posts"] });
@@ -37,7 +39,10 @@ export function useUploadProfileImageMutation() {
 		mutationFn: (file: File) => {
 			const formData = new FormData();
 			formData.append("image", file);
-			return uploadProfileImageServerFn({ data: formData });
+			return apiFetch<{ imageUrl: string }>("/uploads", {
+				method: "POST",
+				body: formData,
+			});
 		},
 	});
 }

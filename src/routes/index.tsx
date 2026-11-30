@@ -1,21 +1,21 @@
-import { createFileRoute , useRouter} from "@tanstack/react-router";
+import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef } from "react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import PostCard from "../components/PostCard";
 import { feedQueryOptions } from "../queries/post";
-import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
 	loader: async ({ context }) => {
 		await context.queryClient.ensureInfiniteQueryData(feedQueryOptions());
 	},
 	pendingComponent: () => (
-	<p className="p-4 text-center" aria-live="polite">
-		Loading feed...
-	</p>
-),
-errorComponent: FeedError,
+		<p className="p-4 text-center" aria-live="polite">
+			Loading feed...
+		</p>
+	),
+	errorComponent: FeedError,
 	component: SocialFeed,
 });
 
@@ -43,7 +43,7 @@ function SocialFeed() {
 		hasNextPage,
 		isFetchingNextPage,
 		isFetchNextPageError,
-		error
+		error,
 	} = useSuspenseInfiniteQuery(feedQueryOptions());
 
 	const feedPosts = data.pages.flatMap((page) => page.posts);
@@ -55,7 +55,7 @@ function SocialFeed() {
 		if (!hasNextPage || isFetchingNextPage || isFetchNextPageError) return;
 
 		await fetchNextPage();
-	}, [fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError,]);
+	}, [fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError]);
 
 	useEffect(() => {
 		const sentinel = sentinelRef.current;
@@ -74,8 +74,7 @@ function SocialFeed() {
 		observer.observe(sentinel);
 
 		return () => observer.disconnect();
-	}, [hasMore,isFetchNextPageError, loadMorePosts]);
-
+	}, [hasMore, isFetchNextPageError, loadMorePosts]);
 
 	return (
 		<div className="social-feed-shell">
@@ -96,9 +95,7 @@ function SocialFeed() {
 					</CardContent>
 				</Card>
 			) : (
-				feedPosts.map((post) => (
-					<PostCard key={post.id} post={post} />
-				))
+				feedPosts.map((post) => <PostCard key={post.id} post={post} />)
 			)}
 
 			{hasMore && (
@@ -109,28 +106,28 @@ function SocialFeed() {
 				>
 					{isFetchingNextPage && <p>Loading more posts...</p>}
 					{isFetchNextPageError && (
-	<div role="alert">
-		<p>
-			{error instanceof Error
-				? error.message
-				: "More posts could not be loaded."}
-		</p>
-		<Button
-			type="button"
-			variant="outline"
-			onClick={() => void fetchNextPage()}
-		>
-			Retry loading posts
-		</Button>
-	</div>
-)}
+						<div role="alert">
+							<p>
+								{error instanceof Error
+									? error.message
+									: "More posts could not be loaded."}
+							</p>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => void fetchNextPage()}
+							>
+								Retry loading posts
+							</Button>
+						</div>
+					)}
 				</div>
 			)}
 			{!hasMore && feedPosts.length > 0 && (
-	<p className="mt-4 text-center text-sm text-muted-foreground">
-		You&apos;re all caught up.
-	</p>
-)}
+				<p className="mt-4 text-center text-sm text-muted-foreground">
+					You&apos;re all caught up.
+				</p>
+			)}
 		</div>
 	);
 }

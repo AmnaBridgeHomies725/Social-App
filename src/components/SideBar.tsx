@@ -13,7 +13,7 @@ import {
 import { useState } from "react";
 import UserAvatar from "@/components/UserAvatar";
 import { authClient } from "../lib/auth-client";
-import { getSavedCountServerFn } from "../server/post.function";
+import { getSavedCount } from "../queries/post";
 import { myProfileQueryOptions } from "../queries/profile";
 
 function SideBar() {
@@ -22,7 +22,10 @@ function SideBar() {
 	const [collapsed, setCollapsed] = useState(false);
 	const { user: session } = useRouteContext({ from: "__root__" });
 	const { data: profile } = useQuery(myProfileQueryOptions());
-	const { data: savedCount = 0 } = useQuery({ queryKey: ["saved", "count"], queryFn: () => getSavedCountServerFn() });
+	const { data: savedCount = 0 } = useQuery({
+		queryKey: ["saved", "count"],
+		queryFn: getSavedCount,
+	});
 
 	const linkClass = "sidebar-link";
 	const activeClass = "sidebar-link is-active";
@@ -104,7 +107,6 @@ function SideBar() {
 						)}
 					</Link>
 				</div>
-
 			</nav>
 
 			<footer className="sidebar-footer">

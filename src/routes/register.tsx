@@ -47,7 +47,11 @@ function RegisterPage() {
 		setIsLoading(true);
 
 		try {
-			const { error } = await authClient.signUp.email({ name, email, password });
+			const { error } = await authClient.signUp.email({
+				name,
+				email,
+				password,
+			});
 			if (error) {
 				setError(error.message ?? "Registration failed. Please try again.");
 				return;

@@ -1,3 +1,5 @@
+import { apiAssetUrl } from "../lib/api";
+
 interface UserAvatarProps {
 	name: string;
 	imageUrl?: string | null;
@@ -5,7 +7,12 @@ interface UserAvatarProps {
 	fallbackClassName?: string;
 }
 
-function UserAvatar({ name, imageUrl, size = 40, fallbackClassName = "bg-primary/15 text-primary" }: UserAvatarProps) {
+function UserAvatar({
+	name,
+	imageUrl,
+	size = 40,
+	fallbackClassName = "bg-primary/15 text-primary",
+}: UserAvatarProps) {
 	const circleStyle = {
 		width: size,
 		height: size,
@@ -22,7 +29,7 @@ function UserAvatar({ name, imageUrl, size = 40, fallbackClassName = "bg-primary
 		>
 			{imageUrl ? (
 				<img
-					src={imageUrl}
+					src={apiAssetUrl(imageUrl)}
 					alt=""
 					className="block object-cover"
 					style={{ ...circleStyle, maxWidth: "none" }}

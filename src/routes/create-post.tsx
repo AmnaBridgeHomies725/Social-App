@@ -5,11 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import UserAvatar from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { useCreatePostMutation, useUploadImageMutation } from "../queries/post";
-import { myProfileQueryOptions } from "../queries/profile";
-import { deleteUploadedImageServerFn } from "../server/post.function";
-import { validateImageFile } from "../lib/upload";
 import CharacterCounter from "../components/CharacterCounter";
+import { validateImageFile } from "../lib/upload";
+import {
+	deleteUploadedImage,
+	useCreatePostMutation,
+	useUploadImageMutation,
+} from "../queries/post";
+import { myProfileQueryOptions } from "../queries/profile";
 
 export const Route = createFileRoute("/create-post")({
 	loader: ({ context }) =>
@@ -43,7 +46,10 @@ function CreatePost() {
 		setError("");
 		if (!file) return;
 		const validationError = validateImageFile(file);
-		if (validationError) { setError(validationError); return; }
+		if (validationError) {
+			setError(validationError);
+			return;
+		}
 		setImageFile(file);
 	}
 
@@ -63,12 +69,8 @@ function CreatePost() {
 		} catch (err) {
 			if (uploadedImageUrl) {
 				try {
-					await deleteUploadedImageServerFn({
-						data: { imageUrl: uploadedImageUrl },
-					});
-				} catch {
-					// The post error is more useful than a cleanup error here.
-				}
+					await deleteUploadedImage(uploadedImageUrl);
+				} catch {}
 			}
 			setError(
 				err instanceof Error

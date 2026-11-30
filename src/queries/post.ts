@@ -5,19 +5,15 @@ import {
 	useMutation,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { apiFetch } from "../lib/api";
+import type { PostComment } from "../types/comment";
+import type { Post, PostDetail } from "../types/post";
 
-import {
-	createCommentServerFn,
-	createPostServerFn,
-	getPostByIdServerFn,
-	getPostsServerFn,
-	getSavedPostsServerFn,
-	toggleLikeServerFn,
-	toggleSavePostServerFn,
-	uploadImageServerFn,
-} from "#/server/post.function";
-
-import type { PostDetail } from "../types/post";
+export type FeedPage = {
+	posts: Post[];
+	hasMore: boolean;
+	nextCursor: string | null;
+};
 
 export const postKeys = {
 	all: ["posts"] as const,
@@ -29,8 +25,11 @@ export const postKeys = {
 export const feedQueryOptions = () =>
 	infiniteQueryOptions({
 		queryKey: postKeys.feed(),
-		queryFn: ({ pageParam }) =>
-			getPostsServerFn({ data: { cursor: pageParam } }),
+		queryFn: ({ pageParam }) => {
+			const params = new URLSearchParams();
+			if (pageParam) params.set("cursor", pageParam);
+			return apiFetch<FeedPage>(`/posts?${params.toString()}`);
+		},
 		initialPageParam: undefined as string | undefined,
 		staleTime: 30_000,
 		getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -39,85 +38,82 @@ export const feedQueryOptions = () =>
 export const savedPostsQueryOptions = () =>
 	queryOptions({
 		queryKey: postKeys.saved(),
-		queryFn: () => getSavedPostsServerFn(),
+		queryFn: () => apiFetch<Post[]>("/posts/saved"),
 		staleTime: 30_000,
 	});
 
 export const postDetailQueryOptions = (postId: string) =>
 	queryOptions({
 		queryKey: postKeys.detail(postId),
-		queryFn: () => getPostByIdServerFn({ data: { postId } }),
+		queryFn: () => apiFetch<PostDetail | null>(`/posts/${postId}`),
 	});
 
 export function useCreatePostMutation() {
 	const queryClient = useQueryClient();
-
 	return useMutation({
 		mutationFn: (data: { text: string; imageUrl: string }) =>
-			createPostServerFn({ data }),
-
-		onSuccess: async () => {
-			await queryClient.invalidateQueries({
-				queryKey: postKeys.feed(),
-			});
-		},
+			apiFetch<PostDetail>("/posts", {
+				method: "POST",
+				body: JSON.stringify(data),
+			}),
+		onSuccess: () =>
+			queryClient.invalidateQueries({ queryKey: postKeys.feed() }),
 	});
 }
 
 export function useUploadImageMutation() {
 	return useMutation({
-		mutationFn: async (file: File) => {
+		mutationFn: (file: File) => {
 			const formData = new FormData();
-
 			formData.append("image", file);
-
-			return uploadImageServerFn({
-				data: formData,
+			return apiFetch<{ imageUrl: string }>("/uploads", {
+				method: "POST",
+				body: formData,
 			});
 		},
 	});
 }
 
+export function useDeleteUploadedImageMutation() {
+	return useMutation({
+		mutationFn: (imageUrl: string) =>
+			apiFetch<{ success: true }>("/uploads", {
+				method: "DELETE",
+				body: JSON.stringify({ imageUrl }),
+			}),
+	});
+}
+
 export function useToggleLikeMutation() {
 	const queryClient = useQueryClient();
-
 	return useMutation({
-		mutationFn: (postId: string) => toggleLikeServerFn({ data: { postId } }),
-
+		mutationFn: (postId: string) =>
+			apiFetch<{ postId: string; likes: number; isLiked: boolean }>(
+				`/posts/${postId}/like`,
+				{ method: "POST" },
+			),
 		onSuccess: (data) => {
-			queryClient.setQueriesData<
-				InfiniteData<Awaited<ReturnType<typeof getPostsServerFn>>>
-			>({ queryKey: postKeys.feed() }, (oldData) => {
-				if (!oldData) return oldData;
-
-				return {
-					...oldData,
-					pages: oldData.pages.map((page) => ({
-						...page,
-						posts: page.posts.map((post) =>
-							post.id === data.postId
-								? {
-										...post,
-										likes: data.likes,
-										isLiked: data.isLiked,
-									}
-								: post,
-						),
-					})),
-				};
-			});
-
+			queryClient.setQueriesData<InfiniteData<FeedPage>>(
+				{ queryKey: postKeys.feed() },
+				(oldData) =>
+					oldData && {
+						...oldData,
+						pages: oldData.pages.map((page) => ({
+							...page,
+							posts: page.posts.map((post) =>
+								post.id === data.postId
+									? { ...post, likes: data.likes, isLiked: data.isLiked }
+									: post,
+							),
+						})),
+					},
+			);
 			queryClient.setQueryData<PostDetail | null>(
 				postKeys.detail(data.postId),
-				(oldPost) => {
-					if (!oldPost) return oldPost;
-
-					return {
-						...oldPost,
-						likes: data.likes,
-						isLiked: data.isLiked,
-					};
-				},
+				(oldPost) =>
+					oldPost
+						? { ...oldPost, likes: data.likes, isLiked: data.isLiked }
+						: oldPost,
 			);
 		},
 	});
@@ -127,11 +123,11 @@ export function useToggleSavePostMutation() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (postId: string) =>
-			toggleSavePostServerFn({ data: { postId } }),
+			apiFetch<{ postId: string; isSaved: boolean }>(`/posts/${postId}/save`, {
+				method: "POST",
+			}),
 		onSuccess: (data) => {
-			queryClient.setQueriesData<
-				InfiniteData<Awaited<ReturnType<typeof getPostsServerFn>>>
-			>(
+			queryClient.setQueriesData<InfiniteData<FeedPage>>(
 				{ queryKey: postKeys.feed() },
 				(oldData) =>
 					oldData && {
@@ -159,30 +155,39 @@ export function useToggleSavePostMutation() {
 
 export function useCreateCommentMutation() {
 	const queryClient = useQueryClient();
-
 	return useMutation({
 		mutationFn: (data: {
 			postId: string;
 			comment: string;
 			parentCommentId?: string;
-		}) => createCommentServerFn({ data }),
-
+		}) =>
+			apiFetch<PostComment>(`/comments/post/${data.postId}`, {
+				method: "POST",
+				body: JSON.stringify({
+					comment: data.comment,
+					parentCommentId: data.parentCommentId,
+				}),
+			}),
 		onSuccess: async (newComment, variables) => {
 			queryClient.setQueryData<PostDetail | null>(
 				postKeys.detail(variables.postId),
-				(oldPost) => {
-					if (!oldPost) return oldPost;
-
-					return {
-						...oldPost,
-						comments: [...oldPost.comments, newComment],
-					};
-				},
+				(oldPost) =>
+					oldPost
+						? { ...oldPost, comments: [...oldPost.comments, newComment] }
+						: oldPost,
 			);
-
-			await queryClient.invalidateQueries({
-				queryKey: postKeys.feed(),
-			});
+			await queryClient.invalidateQueries({ queryKey: postKeys.feed() });
 		},
+	});
+}
+
+export async function getSavedCount() {
+	return apiFetch<number>("/posts/saved/count");
+}
+
+export async function deleteUploadedImage(imageUrl: string) {
+	return apiFetch<{ success: true }>("/uploads", {
+		method: "DELETE",
+		body: JSON.stringify({ imageUrl }),
 	});
 }

@@ -1,13 +1,19 @@
 export function formatTimestamp(value: Date | string) {
 	const date = value instanceof Date ? value : new Date(value);
 	if (Number.isNaN(date.getTime())) return String(value);
-	return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+	return new Intl.DateTimeFormat(undefined, {
+		dateStyle: "medium",
+		timeStyle: "short",
+	}).format(date);
 }
 
 export function formatRelativeTime(value: Date | string) {
 	const date = value instanceof Date ? value : new Date(value);
 	if (Number.isNaN(date.getTime())) return String(value);
-	const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
+	const minutes = Math.max(
+		0,
+		Math.floor((Date.now() - date.getTime()) / 60_000),
+	);
 	if (minutes < 1) return "just now";
 	if (minutes < 60) return `${minutes}m ago`;
 	const hours = Math.floor(minutes / 60);

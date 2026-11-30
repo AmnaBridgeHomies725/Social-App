@@ -1,4 +1,3 @@
-import { lazy, Suspense } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import {
 	createRootRouteWithContext,
@@ -9,12 +8,20 @@ import {
 	Scripts,
 	useRouterState,
 } from "@tanstack/react-router";
-import { getSessionServerFn } from "#/server/session.function";
+import { lazy, Suspense } from "react";
 import Sidebar from "../components/SideBar";
+import { apiFetch } from "../lib/api";
 import appCss from "../styles.css?url";
 
 const publicPaths = ["/login", "/register"];
-const ReactQueryDevtools = import.meta.env.DEV ? lazy(() => import("@tanstack/react-query-devtools").then((module) => ({ default: module.ReactQueryDevtools }))) : null;
+type Session = { id: string; name: string; email: string };
+const ReactQueryDevtools = import.meta.env.DEV
+	? lazy(() =>
+			import("@tanstack/react-query-devtools").then((module) => ({
+				default: module.ReactQueryDevtools,
+			})),
+		)
+	: null;
 
 export const Route = createRootRouteWithContext<{
 	queryClient: QueryClient;
@@ -31,8 +38,9 @@ export const Route = createRootRouteWithContext<{
 		links: [{ rel: "stylesheet", href: appCss }],
 	}),
 	notFoundComponent: NotFound,
+	ssr: false,
 	beforeLoad: async ({ location }) => {
-		const session = await getSessionServerFn();
+		const session = await apiFetch<Session | null>("/session");
 
 		if (!session && !publicPaths.includes(location.pathname)) {
 			throw redirect({ to: "/login" });
@@ -48,7 +56,11 @@ function RootComponent() {
 	return (
 		<>
 			<Outlet />
-			{ReactQueryDevtools && <Suspense><ReactQueryDevtools buttonPosition="bottom-left" /></Suspense>}
+			{ReactQueryDevtools && (
+				<Suspense>
+					<ReactQueryDevtools buttonPosition="bottom-left" />
+				</Suspense>
+			)}
 		</>
 	);
 }

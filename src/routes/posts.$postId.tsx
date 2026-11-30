@@ -4,9 +4,10 @@ import { ArrowLeft, Heart, MessageCircle } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import UserAvatar from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
-import CharacterCounter from "../components/CharacterCounter";
 import { Textarea } from "@/components/ui/textarea";
-
+import CharacterCounter from "../components/CharacterCounter";
+import PostBody from "../components/PostBody";
+import { formatRelativeTime } from "../lib/format";
 import {
 	postDetailQueryOptions,
 	useCreateCommentMutation,
@@ -15,8 +16,6 @@ import {
 import { myProfileQueryOptions } from "../queries/profile";
 import type { PostComment } from "../types/comment";
 import type { PostDetail as PostDetailData } from "../types/post";
-import { formatRelativeTime } from "../lib/format";
-import PostBody from "../components/PostBody";
 
 type PostWithComments = PostDetailData;
 
@@ -219,7 +218,7 @@ function PostDetail({ post }: PostDetailProps) {
 							<div className="mt-2 flex flex-wrap items-center justify-between gap-2 pl-10">
 								<div className="flex items-center gap-2.5">
 									<span className="text-xs text-muted-foreground">
-						<CharacterCounter value={commentText} max={300} />
+										<CharacterCounter value={commentText} max={300} />
 									</span>
 									<div className="h-1 w-20 overflow-hidden rounded-full bg-muted">
 										<div
@@ -229,8 +228,22 @@ function PostDetail({ post }: PostDetailProps) {
 									</div>
 									{replyingTo && (
 										<>
-											<span className="text-xs text-muted-foreground">Replying to {replyingTo.username}</span>
-											<Button type="button" variant="ghost" size="sm" onClick={() => { setReplyingTo(null); setCommentText((text) => /^@\S+\s*$/.test(text) ? "" : text); }}>Cancel</Button>
+											<span className="text-xs text-muted-foreground">
+												Replying to {replyingTo.username}
+											</span>
+											<Button
+												type="button"
+												variant="ghost"
+												size="sm"
+												onClick={() => {
+													setReplyingTo(null);
+													setCommentText((text) =>
+														/^@\S+\s*$/.test(text) ? "" : text,
+													);
+												}}
+											>
+												Cancel
+											</Button>
 										</>
 									)}
 								</div>
@@ -239,7 +252,10 @@ function PostDetail({ post }: PostDetailProps) {
 										type="submit"
 										size="sm"
 										className="rounded-full px-5"
-										disabled={!commentText.replace(/^@\S+\s*/, "").trim() || commentMutation.isPending}
+										disabled={
+											!commentText.replace(/^@\S+\s*/, "").trim() ||
+											commentMutation.isPending
+										}
 									>
 										{commentMutation.isPending ? "Posting..." : "Post comment"}
 									</Button>

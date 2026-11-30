@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { deleteUploadedImageServerFn } from "../server/post.function";
-import { isValidUsername } from "../lib/validation";
-import { validateImageFile } from "../lib/upload";
 import CharacterCounter from "../components/CharacterCounter";
+import { apiAssetUrl } from "../lib/api";
+import { validateImageFile } from "../lib/upload";
+import { isValidUsername } from "../lib/validation";
+import { deleteUploadedImage } from "../queries/post";
 import {
 	myProfileQueryOptions,
 	useSaveProfileMutation,
@@ -50,7 +51,10 @@ function ProfilePage() {
 		setMessage("");
 		if (!file) return;
 		const validationError = validateImageFile(file);
-		if (validationError) { setError(validationError); return; }
+		if (validationError) {
+			setError(validationError);
+			return;
+		}
 		setImageFile(file);
 	}
 
@@ -79,7 +83,8 @@ function ProfilePage() {
 			setImageFile(null);
 			setMessage("Profile updated successfully.");
 		} catch (err) {
-			if (uploadedImageUrl) await deleteUploadedImageServerFn({ data: { imageUrl: uploadedImageUrl } }).catch(() => undefined);
+			if (uploadedImageUrl)
+				await deleteUploadedImage(uploadedImageUrl).catch(() => undefined);
 			setError(err instanceof Error ? err.message : "Profile update failed.");
 		}
 	}
@@ -116,7 +121,7 @@ function ProfilePage() {
 					<h2 id="profile-photo-title">Profile photo</h2>
 					<div className="profile-photo-preview">
 						{previewUrl ? (
-							<img src={previewUrl} alt="Profile preview" />
+							<img src={apiAssetUrl(previewUrl)} alt="Profile preview" />
 						) : (
 							<span>{(username || "?").slice(0, 1).toUpperCase()}</span>
 						)}
@@ -189,7 +194,11 @@ function ProfilePage() {
 								</span>
 							)}
 						</div>
-      {username.length > 0 && !isValidUsername(username) && <p className="profile-form-message is-error">3-20 characters; letters, numbers, _ and . only.</p>}
+						{username.length > 0 && !isValidUsername(username) && (
+							<p className="profile-form-message is-error">
+								3-20 characters; letters, numbers, _ and . only.
+							</p>
+						)}
 					</div>
 					<div className="profile-field">
 						<Label htmlFor="bio">Bio</Label>
