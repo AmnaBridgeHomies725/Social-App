@@ -34,6 +34,4 @@ const app = new Elysia({ adapter: node() })
 	.get("/", () => ({ message: "Social App Elysia Backend is running!" }))
 	.listen(3001);
 
-console.log(
-	`Elysia server is running at ${app.server?.hostname}:${app.server?.port}`,
-);
+console.log("Elysia server is running at http://localhost:3001");

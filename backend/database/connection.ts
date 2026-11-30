@@ -1,6 +1,10 @@
+import { config } from "dotenv";
+import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "../schemas/schema";
+
+config({ path: fileURLToPath(new URL("../../.env", import.meta.url)) });
 
 const connectionString = process.env.DATABASE_URL;
 

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { access, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { and, eq } from "drizzle-orm";
 import db from "../database/connection";
 import { uploads } from "../schemas/schema";
@@ -34,19 +35,29 @@ export async function getUploadedImage(filename: string) {
 	const contentType = contentTypes[extension];
 	if (!contentType) throw new ApiError(404, "Image not found.");
 
-	const filePath = path.join(getUploadDir(), filename);
-	try {
-		await access(filePath);
-		const image = await readFile(filePath);
-		return new Response(image, {
-			headers: {
-				"Content-Type": contentType,
-				"Cache-Control": "public, max-age=31536000, immutable",
-			},
-		});
-	} catch {
-		throw new ApiError(404, "Image not found.");
+	const uploadDirs = [
+		...new Set([
+			getUploadDir(),
+			path.join(process.cwd(), "uploads"),
+			fileURLToPath(new URL("../../public/uploads", import.meta.url)),
+		]),
+	];
+	for (const uploadDir of uploadDirs) {
+		const filePath = path.join(uploadDir, filename);
+		try {
+			await access(filePath);
+			const image = await readFile(filePath);
+			return new Response(image, {
+				headers: {
+					"Content-Type": contentType,
+					"Cache-Control": "public, max-age=31536000, immutable",
+				},
+			});
+		} catch {
+			
+		}
 	}
+	throw new ApiError(404, "Image not found.");
 }
 
 export async function saveUpload(headers: Headers, form: FormData) {

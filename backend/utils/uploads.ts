@@ -1,10 +1,14 @@
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const UPLOAD_PATH_REGEX =
 	/^\/uploads\/[a-zA-Z0-9-]+\.(jpg|jpeg|png|webp)$/i;
 
 export function getUploadDir() {
-	return process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads");
+	return (
+		process.env.UPLOAD_DIR ||
+		path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../uploads")
+	);
 }
 
 export function detectImageType(
