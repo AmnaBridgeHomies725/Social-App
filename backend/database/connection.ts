@@ -1,5 +1,5 @@
-import { config } from "dotenv";
 import { fileURLToPath } from "node:url";
+import { config } from "dotenv";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "../schemas/schema";

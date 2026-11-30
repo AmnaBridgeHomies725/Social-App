@@ -11,7 +11,7 @@ import profileEndpoints from "./endpoints/profile.endpoints";
 import uploadEndpoints from "./endpoints/upload.endpoints";
 import { ApiError } from "./logic/api-error";
 
-const app = new Elysia({ adapter: node() })
+new Elysia({ adapter: node() })
 	.use(
 		cors({
 			origin: process.env.FRONTEND_URL ?? "http://localhost:3000",

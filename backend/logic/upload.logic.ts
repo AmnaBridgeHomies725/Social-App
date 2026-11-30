@@ -53,9 +53,7 @@ export async function getUploadedImage(filename: string) {
 					"Cache-Control": "public, max-age=31536000, immutable",
 				},
 			});
-		} catch {
-			
-		}
+		} catch {}
 	}
 	throw new ApiError(404, "Image not found.");
 }
